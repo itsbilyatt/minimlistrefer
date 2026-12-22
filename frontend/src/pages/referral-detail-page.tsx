@@ -1,7 +1,8 @@
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AppPage } from "@/components/app/app-page";
+import { ResumeDownload } from "@/components/app/resume-download";
 import { PrivacyNote } from "@/components/app/response-time";
 import { StatusBadge } from "@/components/app/status-badge";
 import { StickyActionBar } from "@/components/app/sticky-action-bar";
@@ -88,9 +89,14 @@ function ReferralDetail({ referral }: { referral: IncomingReferral }) {
               </div>
               <div className="min-w-0">
                 <dt className="text-xs uppercase tracking-wider text-dim">Resume</dt>
-                <dd className="mt-1 flex items-center gap-1.5 text-sm text-ink/80">
-                  <FileText className="size-4 shrink-0 text-dim" aria-hidden="true" />
-                  <span className="break-all">{referral.resume}</span>
+                <dd className="mt-1 text-sm text-ink/80">
+                  <ResumeDownload
+                    requestId={referral.id}
+                    name={referral.resume}
+                    size={referral.resumeSize}
+                    canDownload={shareEmail}
+                    lockedNote="You can download the resume after you accept."
+                  />
                 </dd>
               </div>
               <div className="min-w-0 sm:col-span-2">

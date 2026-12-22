@@ -2,6 +2,7 @@ import type { AppNotification, IncomingReferral, RequestStatus, SentRequest, Tim
 import type { PublicReferrer } from "@/data/public-referrers";
 import { backend } from "./backend";
 import { toPublicReferrer, type ListedRow } from "./directory-api";
+import { base64ToBytes, bytesToBase64, saveFile, validateResume } from "./resume-file";
 
 export interface UserProfile {
   name: string; username: string; email: string; headline: string; company: string;
@@ -48,6 +49,9 @@ function fail(error: DbError | null | undefined, fallback: string): never {
   if (message.includes("referrer_unavailable")) throw new ApiError("This referrer isn't taking requests right now.", 409);
   if (message.includes("own_profile")) throw new ApiError("You can't send yourself a request.", 409);
   if (message.includes("seekers_only")) throw new ApiError("This referrer only accepts requests from job seekers.", 403);
+  if (message.includes("resume_too_large")) throw new ApiError("That resume is larger than 2 MB.", 422);
+  if (message.includes("invalid_resume")) throw new ApiError("That resume could not be accepted. Use a PDF, DOC or DOCX file.", 422);
+  if (message.includes("resume_not_found")) throw new ApiError("This resume isn't available to you.", 404);
   if (message.includes("rate_limited")) throw new ApiError("You've sent a lot of requests today. Try again tomorrow.", 429);
   if (message.includes("invalid_transition") || message.includes("request_not_found")) {
     throw new ApiError("This request can't be changed any more. Refresh and try again.", 409);
@@ -82,15 +86,18 @@ interface OwnRow extends ListedRow {
   listed: boolean; show_company: boolean; show_response: boolean; show_linkedin: boolean;
   email_new_request: boolean; email_replies: boolean; email_digest: boolean; app_new_request: boolean; app_replies: boolean;
 }
-interface SentRow { id: string; role: string; job_url: string; message: string; status: RequestStatus; created_at: string; referrer: ListedRow }
+interface SentRow {
+  id: string; role: string; job_url: string; message: string; status: RequestStatus; created_at: string; referrer: ListedRow;
+  resume_name: string | null; resume_size: number | null;
+}
 interface IncomingRow {
   id: string; role: string; job_url: string; message: string; status: RequestStatus; created_at: string;
   candidate_name: string; candidate_headline: string; candidate_email: string; skills: string[] | null;
+  resume_name: string | null; resume_size: number | null;
 }
 interface EventRow { request_id: string; label: string; created_at: string }
 interface NotificationRow { id: string; text: string; link: string; audience: "all" | "employee"; read: boolean; created_at: string }
 
-const NO_RESUME = "No resume attached";
 
 function toWorkspace(
   email: string, own: OwnRow, sent: SentRow[], incoming: IncomingRow[], events: EventRow[], notes: NotificationRow[],
@@ -114,13 +121,14 @@ function toWorkspace(
     },
     requests: sent.map((row) => ({
       id: row.id, referrerUsername: row.referrer.username, referrer: toPublicReferrer(row.referrer),
-      role: row.role, jobUrl: row.job_url, message: row.message, resume: NO_RESUME,
+      role: row.role, jobUrl: row.job_url, message: row.message,
+      resume: row.resume_name ?? null, resumeSize: row.resume_size ?? null,
       sentAt: dateLabel(row.created_at), status: row.status, timeline: byRequest[row.id] ?? [],
     })),
     referrals: incoming.map((row) => ({
       id: row.id, candidateName: row.candidate_name, candidateHeadline: row.candidate_headline || "Job seeker",
       candidateEmail: row.candidate_email, role: row.role, jobUrl: row.job_url, message: row.message,
-      resume: NO_RESUME, skills: row.skills ?? [], receivedAt: dateLabel(row.created_at), status: row.status,
+      resume: row.resume_name ?? null, resumeSize: row.resume_size ?? null, skills: row.skills ?? [], receivedAt: dateLabel(row.created_at), status: row.status,
     })),
     timelines: byRequest,
     notifications: notes.map((row) => ({
@@ -191,8 +199,25 @@ export async function readAllNotifications() {
 export async function changeReferralStatus(id: string, status: RequestStatus) {
   await call(() => backend().rpc("set_referral_status", { p_request_id: id, p_status: status }), "Could not update this request.");
 }
-export async function sendReferral(body: { referrer_username: string; role: string; job_url: string; message: string }) {
-  await call(() => backend().rpc("send_referral_request", {
+export async function sendReferral(
+  body: { referrer_username: string; role: string; job_url: string; message: string },
+  resume?: File | null,
+) {
+  const args: Record<string, unknown> = {
     p_referrer_username: body.referrer_username, p_role: body.role, p_job_url: body.job_url, p_message: body.message,
-  }), "Could not send this request.");
+  };
+  if (resume) {
+    const problem = validateResume(resume);
+    if (problem) throw new ApiError(problem, 422);
+    args.p_resume_name = resume.name;
+    args.p_resume_base64 = bytesToBase64(new Uint8Array(await resume.arrayBuffer()));
+  }
+  await call(() => backend().rpc("send_referral_request", args), "Could not send this request.");
+}
+/** Fetches a request's resume through the access-checked function and saves it to the user's device. */
+export async function downloadResume(requestId: string) {
+  const { data } = await call(() => backend().rpc("get_request_resume", { p_request_id: requestId }), "Could not download this resume.");
+  const file = data as { file_name?: string; content_type?: string; content_base64?: string } | null;
+  if (!file?.file_name || !file.content_base64) throw new ApiError("Could not download this resume.", 500);
+  saveFile(file.file_name, file.content_type ?? "", base64ToBytes(file.content_base64));
 }

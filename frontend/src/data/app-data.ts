@@ -25,7 +25,9 @@ export interface SentRequest {
   role: string;
   jobUrl: string;
   message: string;
-  resume: string;
+  /** File name of the attached resume, or null when none was attached. */
+  resume: string | null;
+  resumeSize: number | null;
   sentAt: string;
   status: RequestStatus;
   timeline: TimelineEvent[];
@@ -41,7 +43,8 @@ export interface IncomingReferral {
   role: string;
   jobUrl: string;
   message: string;
-  resume: string;
+  resume: string | null;
+  resumeSize: number | null;
   skills: string[];
   receivedAt: string;
   status: RequestStatus;

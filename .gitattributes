@@ -1,0 +1,2 @@
+# Migration files are checksummed by the backend byte for byte. Git must never change their line endings.
+frontend/migrations/*.sql -text

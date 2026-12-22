@@ -9,6 +9,7 @@ import { VerifiedBadge } from "@/components/public/verified-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import type { PublicReferrer } from "@/data/public-referrers";
 import { useAppStore } from "@/lib/app-store";
+import { formatSize, validateResume } from "@/lib/resume-file";
 import { sendReferral } from "@/lib/workspace-api";
 import { usePublicReferrer } from "@/lib/use-directory";
 import { useAuth } from "@/lib/auth-context";
@@ -22,21 +23,7 @@ import { cn } from "@/lib/utils";
 const MAX_MESSAGE = 500;
 /** The counter is announced only when the user is this close to the limit, not on every keystroke. */
 const WARN_AT = 450;
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_EXTENSIONS = [".pdf", ".doc", ".docx"];
-
-function formatSize(bytes: number) {
-  return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function validateFile(file: File): string | undefined {
-  const name = file.name.toLowerCase();
-  if (!ALLOWED_EXTENSIONS.some((extension) => name.endsWith(extension))) return "Upload a PDF, DOC or DOCX file.";
-  if (file.size > MAX_FILE_BYTES) return `That file is ${formatSize(file.size)}. The limit is 5 MB.`;
-  return undefined;
-}
-
-/** Submit a real user-owned note; attachment uploads are a separate feature. */
+/** Sends the request with an optional resume (PDF, DOC or DOCX, up to 2 MB), stored in the database. */
 function RequestForm({ referrer }: { referrer: PublicReferrer }) {
   const { reload } = useAppStore();
   const [formError, setFormError] = useState("");
@@ -53,7 +40,7 @@ function RequestForm({ referrer }: { referrer: PublicReferrer }) {
 
   function pickFile(next: File | null) {
     if (!next) return;
-    const problem = validateFile(next);
+    const problem = validateResume(next);
     setErrors((current) => ({ ...current, resume: problem }));
     if (problem) {
       // Reject the file but keep the error visible; clear the native input so the same file can be re-picked.
@@ -94,7 +81,10 @@ function RequestForm({ referrer }: { referrer: PublicReferrer }) {
     setBusy(true);
     setFormError("");
     try {
-      await sendReferral({ referrer_username: referrer.username, role: values.role, job_url: values["job-url"], message: values.message });
+      await sendReferral(
+        { referrer_username: referrer.username, role: values.role, job_url: values["job-url"], message: values.message },
+        file,
+      );
       setSent(true);
       void reload().catch(() => {});
     } catch (failure) {
@@ -181,7 +171,7 @@ function RequestForm({ referrer }: { referrer: PublicReferrer }) {
 
           <div>
             <label htmlFor="resume" className="mb-1.5 block text-sm font-medium text-ink">
-              Resume uploads are not available yet. You can send a note without an attachment.
+              Resume (optional, PDF, DOC or DOCX, up to 2 MB)
             </label>
             {file ? (
               <div className="flex items-center gap-2 rounded-md border border-line bg-canvas px-3 py-2">
@@ -203,7 +193,6 @@ function RequestForm({ referrer }: { referrer: PublicReferrer }) {
               id="resume"
               name="resume"
               type="file"
-              disabled
               accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
               aria-invalid={errors.resume ? true : undefined}
               aria-describedby={errors.resume ? "resume-error" : undefined}
@@ -244,7 +233,7 @@ function RequestForm({ referrer }: { referrer: PublicReferrer }) {
             <ResponseTime value={referrer.response} />
           </div>
           <PrivacyNote className="mt-4 border-t border-edge pt-4">
-            {`Your email stays private until ${firstName} accepts.`}
+            {`Your email and resume stay private until ${firstName} accepts.`}
           </PrivacyNote>
         </aside>
       </div>

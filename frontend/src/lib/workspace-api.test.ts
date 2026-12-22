@@ -17,7 +17,7 @@ function builder(table: string) {
 const rpc = vi.fn(async (): Promise<Reply> => ({ data: null, error: null }));
 const getSession = vi.fn(async () => ({ data: { session: { user: { id: "me", email: "me@example.com" } } }, error: null }));
 vi.mock("./backend", () => ({ backend: () => ({ from: (table: string) => builder(table), rpc, auth: { getSession } }) }));
-const { ApiError, changeReferralStatus, loadWorkspace, readAllNotifications, saveProfile, sendReferral } = await import("./workspace-api");
+const { ApiError, changeReferralStatus, downloadResume, loadWorkspace, readAllNotifications, saveProfile, sendReferral } = await import("./workspace-api");
 
 const card = {
   username: "ref", full_name: "Rae Ferrer", company: "Acme", email_domain: "acme.com", verified: true, title: "Engineer",
@@ -94,4 +94,43 @@ it("reports a taken username", async () => {
   replies.set("profiles", { data: null, error: { code: "23505", message: "profiles_username_key" } });
   await expect(saveProfile({ name: "Me", username: "taken", headline: "", company: "", bio: "", linkedin: "", referringFor: "", openToRefer: false, roleFamily: "" }))
     .rejects.toThrow("That username is taken.");
+});
+it("sends the resume as base64 only when a file is attached, and validates it first", async () => {
+  const body = { referrer_username: "ref", role: "SRE", job_url: "https://x.test/1", message: "hi" };
+  await sendReferral(body, new File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d])], "cv.pdf", { type: "application/pdf" }));
+  expect(rpc).toHaveBeenCalledWith("send_referral_request", {
+    p_referrer_username: "ref", p_role: "SRE", p_job_url: "https://x.test/1", p_message: "hi",
+    p_resume_name: "cv.pdf", p_resume_base64: "JVBERi0=",
+  });
+  rpc.mockClear();
+  await expect(sendReferral(body, new File(["x"], "cv.exe"))).rejects.toThrow("PDF, DOC or DOCX");
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("maps the database's resume refusals to safe messages", async () => {
+  const body = { referrer_username: "ref", role: "SRE", job_url: "https://x.test/1", message: "hi" };
+  const file = new File(["x"], "cv.pdf");
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "invalid_resume" } });
+  await expect(sendReferral(body, file)).rejects.toThrow("could not be accepted");
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "resume_too_large" } });
+  await expect(sendReferral(body, file)).rejects.toThrow("larger than 2 MB");
+});
+it("shows the attachment name and size from the request views", async () => {
+  replies.set("profiles", { data: own, error: null });
+  replies.set("sent_requests", { data: [{ id: "r1", role: "SRE", job_url: "https://x.test/1", message: "hi", status: "pending", created_at: "2026-11-09T10:00:00Z", referrer: card, resume_name: "cv.pdf", resume_size: 2048 }], error: null });
+  replies.set("incoming_referrals", { data: [{ id: "i1", role: "PM", job_url: "https://x.test/2", message: "yo", status: "pending", created_at: "2026-11-09T10:00:00Z", candidate_name: "Cam", candidate_headline: "", candidate_email: "", skills: null, resume_name: null, resume_size: null }], error: null });
+  const data = await loadWorkspace();
+  expect(data.requests[0]).toMatchObject({ resume: "cv.pdf", resumeSize: 2048 });
+  expect(data.referrals[0]).toMatchObject({ resume: null, resumeSize: null });
+});
+it("downloads a resume through the access-checked function and reports a refusal", async () => {
+  const create = vi.fn(() => "blob:test");
+  Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  rpc.mockResolvedValueOnce({ data: { file_name: "cv.pdf", content_type: "application/pdf", content_base64: "JVBERi0=" }, error: null });
+  await downloadResume("r1");
+  expect(rpc).toHaveBeenCalledWith("get_request_resume", { p_request_id: "r1" });
+  expect(click).toHaveBeenCalledOnce();
+  rpc.mockResolvedValueOnce({ data: null, error: { code: "P0001", message: "resume_not_found" } });
+  await expect(downloadResume("r1")).rejects.toThrow("isn't available to you");
+  click.mockRestore();
 });

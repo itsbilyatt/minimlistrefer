@@ -36,4 +36,4 @@ Each environment has its own database and users. `deploy` applies new migrations
 
 ## Status
 
-Sign-up, sign-in, sign-out, password reset, the referrer directory, public profiles, the workspace, referral requests, notifications and settings all run on the Amplify backend. The directory shows 100 sample referrers, labeled "Sample profile"; every person and company in them is fictional (see [`frontend/README.md`](./frontend/README.md#sample-data)). Resume uploads and request emails are not available yet.
+Sign-up, sign-in, sign-out, password reset, the referrer directory, public profiles, the workspace, referral requests, notifications and settings all run on the Amplify backend. The directory shows 100 sample referrers, labeled "Sample profile"; every person and company in them is fictional (see [`frontend/README.md`](./frontend/README.md#sample-data)). Resume uploads (up to 2 MB, stored in Postgres) work. Request emails are not available yet.

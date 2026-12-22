@@ -1,5 +1,5 @@
 -- Workspace: profile editing, privacy and notification settings, referral requests, their
--- timeline, and in-app notifications. Backs the workspace pages.
+-- timeline, and in-app notifications. Replaces the removed FastAPI /api/v1 workspace.
 --
 -- Who can see and do what:
 --   * profiles: a user reads and edits only their own row, and only the columns granted below.

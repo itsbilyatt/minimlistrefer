@@ -1,6 +1,7 @@
-import { ExternalLink, FileText } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { AppPage } from "@/components/app/app-page";
+import { ResumeDownload } from "@/components/app/resume-download";
 import { ResponseTime } from "@/components/app/response-time";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Timeline } from "@/components/app/timeline";
@@ -74,9 +75,8 @@ export function RequestDetailPage() {
               </div>
               <div className="min-w-0">
                 <dt className="text-xs uppercase tracking-wider text-dim">Resume</dt>
-                <dd className="mt-1 flex items-center gap-1.5 text-sm text-ink/80">
-                  <FileText className="size-4 shrink-0 text-dim" aria-hidden="true" />
-                  <span className="break-all">{request.resume}</span>
+                <dd className="mt-1 text-sm text-ink/80">
+                  <ResumeDownload requestId={request.id} name={request.resume} size={request.resumeSize} canDownload lockedNote="" />
                 </dd>
               </div>
               <div className="min-w-0 sm:col-span-2">
