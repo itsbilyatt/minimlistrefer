@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+node_modules/
+data/
+!frontend/src/data/
+!frontend/src/data/**
+*.log
+
+# Agent skills
+.agents/
+
+# Marketing
+marketing/

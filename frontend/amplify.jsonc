@@ -1,0 +1,27 @@
+{
+  "name": "minimalistrefer",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  // React Router deep links and reloads (for example /settings/profile) serve the app shell.
+  "spa_fallback": "/index.html",
+  "deploy": {
+    "install": "npm ci",
+    "build": "npm run build",
+    "output_directory": "dist"
+  },
+  "backend": {
+    "auth": {
+      "appName": "minimalistrefer",
+      "emailAndPassword": {
+        "enabled": true,
+        // Sign-in is refused until the address is confirmed. An employee's confirmed
+        // work email is what earns the verified badge (see migrations/).
+        "requireEmailVerification": true,
+        "minPasswordLength": 8,
+        "maxPasswordLength": 128
+      }
+    }
+  }
+}

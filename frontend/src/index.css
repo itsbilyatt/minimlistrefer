@@ -1,0 +1,107 @@
+@import "tailwindcss";
+
+/*
+ * minimalistrefer design tokens. Dark mode only.
+ * Emerald is the single accent: active states, primary CTA, focus rings and verified badges.
+ * Amber and red are for warnings and errors only.
+ */
+@theme inline {
+  --color-canvas: #09090b;
+  --color-card: #121824;
+  --color-edge: #1f293d;
+  /* Borders on controls (inputs, chips, radios). #475569 is 3:1+ against canvas and card. */
+  --color-line: #475569;
+  --color-ink: #f9fafb;
+  /* #94A3B8 is 6.9:1 on card and 7.7:1 on canvas. */
+  --color-dim: #94a3b8;
+  --color-accent: #10b981;
+  --color-danger: #ef4444;
+  --color-warning: #f59e0b;
+
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  /* Keeps focused elements clear of the sticky header (WCAG 2.2 SC 2.4.11). */
+  scroll-padding-top: 7rem;
+}
+
+html,
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Wrapper for every page: Geist on the canvas color. */
+.public-theme {
+  min-height: 100dvh;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  letter-spacing: -0.003em;
+}
+
+/* Visible emerald focus ring on every interactive element. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Elements that receive programmatic focus on route change should not show a ring. */
+h1[tabindex="-1"]:focus,
+h2[tabindex="-1"]:focus,
+[data-route-focus]:focus {
+  outline: none;
+}
+
+/* Verified badge: 1px emerald ring plus a small glow. Nothing larger anywhere else. */
+.verified-glow {
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.35),
+    0 0 8px rgba(16, 185, 129, 0.15);
+}
+
+/* Dialog and sheet entrance: opacity only, 100ms. Reduced motion zeroes it below. */
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.dialog-fade {
+  animation: dialog-fade 100ms ease-out;
+}
+
+/* Skeleton rows: a dark pulse, disabled for reduced motion below. */
+@keyframes skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.skeleton {
+  background: var(--color-edge);
+  animation: skeleton-pulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
